@@ -7,7 +7,6 @@ import {
   onValue,
   off,
   runTransaction,
-  serverTimestamp,
   onDisconnect,
   Unsubscribe,
   DataSnapshot,
@@ -77,6 +76,25 @@ export function isPresent(p: Player, now: number): boolean {
   if (p.isOnline === false) return false;
   if (!p.lastSeenAt) return true;
   return now - p.lastSeenAt < 50000;
+}
+
+// 진짜 플레이어인지: 예전 판의 onDisconnect/하트비트가 새로 만든 방에 {isOnline:false} 같은
+// 조각만 남길 수 있다(닉네임·uid 없음). 이런 유령은 "이미 들어와 있음"으로 치지 않고 팀 배정에서도 뺀다
+export function isRealPlayer(p: unknown): p is Player {
+  const v = p as Player | null;
+  return !!v && typeof v === "object" && typeof v.uid === "string" && typeof v.nickname === "string";
+}
+
+function realUids(players: any): string[] {
+  const ps = players || {};
+  return Object.keys(ps).filter((k) => isRealPlayer(ps[k]));
+}
+
+// 유령 조각 지우기 (트랜잭션 안에서 room.players에 사용)
+function dropGhosts(players: any): Record<string, any> | null {
+  const out: Record<string, any> = {};
+  for (const k of Object.keys(players || {})) if (isRealPlayer(players[k])) out[k] = players[k];
+  return Object.keys(out).length ? out : null;
 }
 
 // ====== 작은 도우미 ======
@@ -223,10 +241,10 @@ export async function createRoom(
 // 대기실 입장 공통 검사
 function checkJoinable(room: any, uid: string) {
   const players = room.players || {};
-  if (players[uid]) return; // 이미 있음 → 재입장 허용
+  if (isRealPlayer(players[uid])) return; // 이미 있음 → 재입장 허용
   if (room.phase === "ended") throw new Error("이미 끝난 방이에요");
   if (room.phase !== "waiting") throw new Error("이미 시작된 게임이에요");
-  if (Object.keys(players).length >= MAX_PLAYERS) {
+  if (realUids(players).length >= MAX_PLAYERS) {
     throw new Error(`방이 꽉 찼어요 (최대 ${MAX_PLAYERS}명)`);
   }
 }
@@ -241,7 +259,7 @@ export async function joinRoom(code: string, uid: string, nickname: string): Pro
   if (!roomSnap.exists()) throw new Error("방을 찾을 수 없어요");
   const room = roomSnap.val();
   checkJoinable(room, uid);
-  if (room.players && room.players[uid]) return roomId;
+  if (room.players && isRealPlayer(room.players[uid])) return roomId;
 
   await set(ref(db, `rooms/${roomId}/players/${uid}`), makePlayer(uid, nickname, false));
   return roomId;
@@ -253,7 +271,7 @@ export async function joinRoomById(roomId: string, uid: string, nickname: string
   if (!roomSnap.exists()) throw new Error("방을 찾을 수 없어요");
   const room = roomSnap.val();
   checkJoinable(room, uid);
-  if (room.players && room.players[uid]) return;
+  if (room.players && isRealPlayer(room.players[uid])) return;
   await set(ref(db, `rooms/${roomId}/players/${uid}`), makePlayer(uid, nickname, false));
 }
 
@@ -276,11 +294,11 @@ export async function ensureHubRoom(opts: {
   await runTransaction(ref(db, `rooms/${roomId}`), (current: any) => {
     if (current && current.hubSid === sid && !force) {
       const players: Record<string, any> = { ...(current.players || {}) };
-      if (players[uid]) return undefined; // 이미 들어와 있음 (새로고침 등) → 변경 없음
+      if (isRealPlayer(players[uid])) return undefined; // 이미 들어와 있음 (새로고침 등) → 변경 없음
       // 같은 말랑월드 방장이 다른 브라우저(익명 uid가 바뀜)로 다시 들어온 경우만 방장 넘겨받기
       if (hubUid && current.hubHostUid === hubUid && current.phase === "waiting") {
         const oldHost: string | undefined = current.hostUid;
-        if (oldHost && players[oldHost]) {
+        if (oldHost && isRealPlayer(players[oldHost])) {
           players[oldHost] = { ...players[oldHost], isHost: false };
         }
         players[uid] = makePlayer(uid, nickname, true, hubUid);
@@ -321,7 +339,7 @@ export async function joinHubRoom(opts: {
 }): Promise<void> {
   const { roomId, sid, uid, nickname, hubUid } = opts;
   const meSnap = await get(ref(db, `rooms/${roomId}/players/${uid}`));
-  if (meSnap.exists()) return;
+  if (isRealPlayer(meSnap.val())) return; // 유령 조각만 있으면 덮어써서 입장
   const roomSnap = await get(ref(db, `rooms/${roomId}`));
   if (!roomSnap.exists()) throw new Error("방장을 기다리는 중이에요");
   const room = roomSnap.val();
@@ -379,7 +397,7 @@ export function subscribePlayers(roomId: string, cb: (players: Player[]) => void
     const players: Player[] = [];
     snap.forEach((child) => {
       const v = child.val();
-      if (v) players.push(v as Player);
+      if (isRealPlayer(v)) players.push(v);
       return false;
     });
     players.sort((a, b) => a.joinedAt - b.joinedAt);
@@ -593,7 +611,8 @@ export async function assignTeamsAndStart(roomId: string) {
   await roomTx(roomId, (room) => {
     error = "";
     if (room.phase !== "waiting") return false;
-    const uids = Object.keys(room.players || {});
+    room.players = dropGhosts(room.players);
+    const uids = realUids(room.players);
     if (uids.length < MIN_PLAYERS) {
       error = `최소 ${MIN_PLAYERS}명이 필요해요`;
       return false;
@@ -1038,7 +1057,8 @@ export async function rematchNewTeams(roomId: string) {
   await roomTx(roomId, (room) => {
     error = "";
     if (room.phase !== "ended") return false;
-    const uids = Object.keys(room.players || {});
+    room.players = dropGhosts(room.players);
+    const uids = realUids(room.players);
     if (uids.length < MIN_PLAYERS) {
       error = `최소 ${MIN_PLAYERS}명이 필요해요`;
       return false;
@@ -1067,6 +1087,15 @@ export async function rematchNewTeams(roomId: string) {
   if (error) throw new Error(error);
 }
 
+// 방을 떠날 때(방이 새로 만들어져 내가 빠짐 등) 걸어 둔 onDisconnect 취소
+export function cancelHeartbeat(roomId: string, uid: string) {
+  try {
+    onDisconnect(ref(db, `rooms/${roomId}/players/${uid}/isOnline`)).cancel().catch(() => {});
+  } catch {
+    // 무시
+  }
+}
+
 // ====== 하트비트: onDisconnect 활용 + 가끔 갱신 ======
 export async function updateHeartbeat(roomId: string, uid: string) {
   try {
@@ -1074,10 +1103,18 @@ export async function updateHeartbeat(roomId: string, uid: string) {
     // — 한 번만 걸면 잠깐 끊겼다 재연결된 뒤에는 예약이 이미 소모돼 다시 안 걸림
     const onlineRef = ref(db, `rooms/${roomId}/players/${uid}/isOnline`);
     onDisconnect(onlineRef).set(false).catch(() => {});
-    await update(ref(db, `rooms/${roomId}/players/${uid}`), {
-      lastSeenAt: serverTimestamp(),
-      isOnline: true,
-    });
+    // update()는 방이 새로 만들어져 내가 없을 때도 {lastSeenAt,isOnline} 조각을 만든다 → 내가 진짜로 있을 때만 쓰기
+    const res = await runTransaction(
+      ref(db, `rooms/${roomId}/players/${uid}`),
+      (p: any) => {
+        if (p === null) return p; // 캐시가 비었을 때 첫 호출 → 서버 값으로 다시 불림
+        return isRealPlayer(p) ? { ...p, isOnline: true, lastSeenAt: serverNow() } : undefined;
+      },
+      { applyLocally: false }
+    );
+    if (!res.committed || !isRealPlayer(res.snapshot.val())) {
+      onDisconnect(onlineRef).cancel().catch(() => {}); // 방에 없음 → 예약 취소
+    }
   } catch (e) {
     // 무시
   }

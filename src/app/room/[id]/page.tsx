@@ -6,6 +6,7 @@ import {
   subscribeRoom,
   subscribePlayers,
   updateHeartbeat,
+  cancelHeartbeat,
   joinRoomById,
   ensureHubRoom,
   joinHubRoom,
@@ -94,14 +95,19 @@ export default function RoomPage() {
   // 하트비트 (방에 참가한 경우만)
   // players가 바뀔 때마다 다시 쓰면 내 쓰기 → players 변경 → 다시 쓰기가 반복되므로 "참가 여부"에만 반응
   const meInRoom = !!myUid && players.some((p) => p.uid === myUid);
+  // 말랑월드 방장은 방 만들기(트랜잭션)가 끝난 뒤에 시작 — 동시에 쓰면 트랜잭션이 끝나지 않아 "방 만드는 중"에 멈춤
+  const hubHostPending = !!hub && hub.host && !hubHostDone;
   useEffect(() => {
-    if (!roomId || !myUid || !meInRoom) return;
+    if (!roomId || !myUid || !meInRoom || hubHostPending) return;
     const interval = setInterval(() => {
       updateHeartbeat(roomId, myUid);
     }, 15000);
     updateHeartbeat(roomId, myUid);
-    return () => clearInterval(interval);
-  }, [roomId, myUid, meInRoom]);
+    return () => {
+      clearInterval(interval);
+      cancelHeartbeat(roomId, myUid); // 방에서 빠졌으면 예약된 isOnline=false가 새 방에 유령을 남기지 않게
+    };
+  }, [roomId, myUid, meInRoom, hubHostPending]);
 
   // 말랑월드 방장: h{room} 방을 이번 판(sid)으로 만들기 (멱등 트랜잭션)
   // 모두 같은 방에서 각자 폰으로 (채팅 없음, 말로 의논). 예전 판에서 본 키워드는 이어받음
