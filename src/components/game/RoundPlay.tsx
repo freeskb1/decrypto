@@ -227,6 +227,7 @@ export default function RoundPlay({
         stage={stageNo(stage)}
         skipIntercept={round.roundNumber < 2}
         onOpenNotes={() => setShowNoteSheet(true)}
+        keywords={myTeam.keywords}
       />
 
       {timeOver && (

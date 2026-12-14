@@ -89,7 +89,7 @@ export default function StageGuess({
         </Ban>
       )}
 
-      {isTargetEncryptor && kind === "decode" && <HoldCards code={data.code} />}
+      {isTargetEncryptor && kind === "decode" && <HoldCards code={data.code} keywords={myTeam.keywords} />}
 
       <GuessCard clues={data.clues} picks={picks} op={op} onPick={handlePick} disabled={!picking || submitting} />
 

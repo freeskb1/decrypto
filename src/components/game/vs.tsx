@@ -75,6 +75,7 @@ export function VsHeader({
   skipIntercept,
   showScore = true,
   onOpenNotes,
+  keywords,
 }: {
   myTeamId: TeamId;
   white: TeamState;
@@ -85,6 +86,7 @@ export function VsHeader({
   skipIntercept?: boolean;
   showScore?: boolean;
   onOpenNotes?: () => void;
+  keywords?: string[]; // 우리 팀 단어 (라운드 중 늘 보이게)
 }) {
   const oppId = otherTeamOf(myTeamId);
   const my = myTeamId === "white" ? white : black;
@@ -126,6 +128,16 @@ export function VsHeader({
           })}
         </div>
       )}
+      {keywords && (
+        <div className="v-kws">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i}>
+              <span className="v-dn">{i + 1}</span>
+              <b>{keywords[i] || "?"}</b>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -163,9 +175,11 @@ export function WaitBox({ children, ok }: { children: React.ReactNode; ok?: bool
 // ----- 암호 카드 3장: 누르고 있는 동안만 보임 -----
 export function HoldCards({
   code,
+  keywords,
   onHoldChange,
 }: {
   code: number[];
+  keywords?: string[];
   onHoldChange?: (holding: boolean) => void;
 }) {
   const [holding, setHolding] = useState(false);
@@ -189,7 +203,10 @@ export function HoldCards({
     >
       <div className={cn("v-flip", !holding && "hide")}>
         {code.map((n, i) => (
-          <span key={i}>{holding ? n : ""}</span>
+          <span key={i}>
+            {holding ? n : ""}
+            {holding && keywords && <em>{keywords[n - 1]}</em>}
+          </span>
         ))}
       </div>
       <div className="hint">{holding ? "손을 떼면 다시 숨겨요" : "카드를 누르고 있으면 보여요"}</div>

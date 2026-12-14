@@ -64,7 +64,7 @@ export default function StageEncrypting({
           {mySubmitted ? "우리 단서 준비 완료" : `${encryptorName}님이 출제 중`}
         </Ban>
         <div className="v-note" style={{ marginTop: 4 }}>
-          {mySubmitted ? "상대 팀을 기다려요" : "기다리는 동안 상대팀 단서를 보며 추리해 봐요"}
+          {mySubmitted ? "상대 팀을 기다려요" : "기다리는 동안 내 차례 단서도 미리 생각해 봐요"}
         </div>
       </div>
       {!mySubmitted && canTakeOver && (
@@ -144,7 +144,7 @@ function EncryptorView({
     return (
       <>
         <Ban small="SENT">송신 완료</Ban>
-        <HoldCards code={myRound.code} onHoldChange={setHolding} />
+        <HoldCards code={myRound.code} keywords={myTeam.keywords} onHoldChange={setHolding} />
         <div className="v-card">
           {myRound.clues.map((c, i) => (
             <div key={i} className="v-inp">
@@ -163,7 +163,7 @@ function EncryptorView({
   return (
     <>
       <Ban small="YOUR TURN">암호 카드 3장</Ban>
-      <HoldCards code={myRound.code} onHoldChange={setHolding} />
+      <HoldCards code={myRound.code} keywords={myTeam.keywords} onHoldChange={setHolding} />
       <div className="v-card">
         {[0, 1, 2].map((i) => (
           <label key={i} className="v-inp">

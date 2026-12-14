@@ -224,3 +224,13 @@
 .v-tb { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .v-tb label { display: flex; align-items: center; gap: 6px; background: rgba(255, 255, 255, 0.96); border-radius: 10px; padding: 4px 8px; }
 .v-tb input { flex: 1; min-width: 0; border: 0; outline: none; font: 400 17px "Do Hyeon"; padding: 6px 0; background: transparent; color: #1a1f3a; }
+
+/* 상단 고정: 우리 팀 단어 4개 (라운드 내내) */
+.v-kws { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.v-kws div { display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 0; background: rgba(61, 107, 255, 0.28); border: 1px solid rgba(143, 168, 255, 0.55); border-radius: 9px; padding: 4px 3px; }
+.v-kws b { font: 400 16px "Do Hyeon"; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 암호 카드: 누르면 숫자 + 그 번호 단어 */
+.v-flip span { width: 76px; height: 88px; grid-template-rows: 1fr auto; padding: 8px 2px 6px; }
+.v-flip.hide span { grid-template-rows: 1fr; }
+.v-flip span em { font-style: normal; font: 400 15px "Do Hyeon"; color: #3a2500; background: rgba(255, 255, 255, 0.6); border-radius: 6px; padding: 1px 5px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v-inp em { width: 64px; font-size: 16px; }

@@ -56,18 +56,16 @@ export default function KeywordReveal({
 
   const myTeamId: TeamId = me.team;
   const myTeam = myTeamId === "white" ? white : black;
-  const remaining = Math.max(0, 2 - myTeam.shuffleUsedCount);
   const myReady = myTeam.keywordReady;
   const notReady = (["white", "black"] as TeamId[]).filter(
     (t) => !(t === "white" ? white : black).keywordReady
   );
 
   const handleShuffle = async () => {
-    if (remaining <= 0) return;
     setBusy(true);
     try {
       await shuffleTeamKeywords(room.id, myTeamId);
-      toast.show("새 키워드를 받았어요", "success");
+      toast.show("새 단어를 받았어요", "success");
     } catch (e: any) {
       toast.show(e?.message || "다시 뽑기 실패", "error");
     }
@@ -101,12 +99,12 @@ export default function KeywordReveal({
         type="button"
         className="v-sbtn"
         onClick={handleShuffle}
-        disabled={remaining <= 0 || myReady || busy}
+        disabled={myReady || busy}
       >
-        단어 다시 뽑기 <b>{remaining}회 남음</b>
+        단어 다시 뽑기
       </button>
       <div className="v-note" style={{ fontSize: 13, color: "#a9b4e0" }}>
-        어색한 단어가 있으면 팀이 의논해서 바꿔요 · 게임 내내 그대로예요
+        마음에 안 들면 몇 번이든 다시 뽑아요 · 준비 완료 뒤에는 게임 내내 그대로예요
       </div>
       <div className="v-note warn">상대 팀에게 화면이 보이지 않게!</div>
 

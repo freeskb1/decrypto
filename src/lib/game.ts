@@ -660,10 +660,7 @@ export async function shuffleTeamKeywords(roomId: string, teamId: TeamId) {
       error = "준비 완료 뒤에는 바꿀 수 없어요";
       return false;
     }
-    if (num(team.shuffleUsedCount) >= 2) {
-      error = "이미 2번 모두 썼어요";
-      return false;
-    }
+    // 다시 뽑기는 횟수 제한 없음
     const current = [...toStringArray(team.keywords), ...toStringArray(other?.keywords)];
     const { picked, used } = pickFresh(4, toStringArray(room.usedKeywords), current);
     team.keywords = picked;
