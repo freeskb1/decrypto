@@ -678,8 +678,8 @@ export async function shuffleTeamKeywords(roomId: string, teamId: TeamId) {
 export async function goToRulesScreen(roomId: string) {
   await roomTx(roomId, (room) => {
     if (room.phase !== "team_setup") return false;
-    // 다시 하기 때는 규칙 안내를 건너뜀 (한 번 본 방)
-    room.phase = room.rulesSeen ? "keyword_reveal" : "rules";
+    // 규칙 안내 화면은 없앰 (금지 단서는 출제할 때 출제자에게만 짧게 보여 줌)
+    room.phase = "keyword_reveal";
     return true;
   });
 }

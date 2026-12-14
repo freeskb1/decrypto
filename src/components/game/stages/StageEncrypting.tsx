@@ -5,6 +5,7 @@ import { submitClues, takeOverEncryptor } from "@/lib/game";
 import type { Room, Round, TeamState, TeamId, Player } from "@/types/game";
 import { validateClues } from "@/types/game";
 import { Ban, ClueTabs, HoldCards, VsFoot, type ClueHist } from "../vs";
+import { CLUE_BANS } from "../RulesContent";
 
 // ① 출제: 출제자는 암호 카드를 보고 단서 3개, 팀원은 기다리면서 단서 기록을 본다
 export default function StageEncrypting({
@@ -182,14 +183,39 @@ function EncryptorView({
           </label>
         ))}
       </div>
-      <div className="v-note" style={{ fontSize: 13, color: "#a9b4e0" }}>
-        키워드 자체 · 글자 수 · 발음 · 이미 쓴 단서는 못 써요
-      </div>
+      <BanLine />
       <button type="button" className="v-gbtn" onClick={handleSubmit} disabled={submitting}>
         {submitting ? "송신 중…" : "송신!"}
       </button>
       {tabs}
       <VsFoot>{wait}</VsFoot>
     </>
+  );
+}
+
+// 금지 단서: 한 줄 + [자세히] 누르면 예시 펼침
+function BanLine() {
+  const [open, setOpen] = useState(false);
+  return (
+    <div>
+      <div className="v-note" style={{ fontSize: 13, color: "#a9b4e0" }}>
+        ✕ 키워드 자체 · 글자 수 · 발음 · 번역 · 이미 쓴 단서{" "}
+        <button type="button" className="v-link" style={{ fontSize: 13, padding: 0 }} onClick={() => setOpen((v) => !v)}>
+          {open ? "접기" : "자세히"}
+        </button>
+      </div>
+      {open && (
+        <div className="v-card" style={{ marginTop: 6, fontSize: 12.5, lineHeight: 1.45 }}>
+          <div style={{ color: "#6a7090", marginBottom: 2 }}>예: 우리 키워드가 「사과」일 때</div>
+          {CLUE_BANS.map((f, i) => (
+            <div key={i} style={{ padding: "4px 0", borderTop: i ? "1px dashed #d6d9e6" : undefined }}>
+              <b style={{ color: "#c21d3a" }}>✕</b> <b>{f.title}</b>
+              {f.auto && <span style={{ color: "#3d6bff", fontSize: 11 }}> · 자동 차단</span>}
+              <div style={{ color: "#6a7090", paddingLeft: 14 }}>{f.example}</div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
