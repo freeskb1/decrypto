@@ -1,13 +1,13 @@
 "use client";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { draftKey, setDraft, submitTeamGuess } from "@/lib/game";
 import type { Room, Round, TeamState, TeamId, Player } from "@/types/game";
-import { ClueCards, ClueHistory, DigitPicker, HoldCode, KeywordGrid } from "../ui";
+import { Ban, ClueTabs, GuessCard, HoldCards, VsFoot, type ClueHist } from "../vs";
 
-// 해독(decode): 우리 팀 단서로 우리 암호 맞히기 / 가로채기(intercept): 상대 팀 단서로 상대 암호 맞히기
-// 두 팀이 동시에 하고, 제출한 답의 결과는 두 팀 다 끝난 뒤 다 같이 공개 때 나온다
+// ② 우리팀 풀기(decode): 우리 단서로 우리 암호 맞히기
+// ③ 상대팀 훔치기(intercept): 상대 단서로 상대 암호 맞히기
+// 두 팀이 동시에 하고, 결과는 두 팀 다 끝난 뒤 다 같이 공개 때 나온다
 export default function StageGuess({
   room,
   round,
@@ -17,7 +17,9 @@ export default function StageGuess({
   me,
   myTeam,
   targetTeam,
-  actingTeam,
+  myHist,
+  opHist,
+  wait,
 }: {
   room: Room;
   round: Round;
@@ -28,6 +30,9 @@ export default function StageGuess({
   myTeam: TeamState;
   targetTeam: TeamState;
   actingTeam: TeamState;
+  myHist: ClueHist;
+  opHist: ClueHist;
+  wait: React.ReactNode;
 }) {
   const toast = useToast();
   const [submitting, setSubmitting] = useState(false);
@@ -35,10 +40,12 @@ export default function StageGuess({
   const actingTeamId: TeamId = kind === "intercept" ? (target === "white" ? "black" : "white") : target;
   const isTargetEncryptor = data.encryptorUid === me.uid;
   const canAct = myTeamId === actingTeamId && !(kind === "decode" && isTargetEncryptor);
+  const op = kind === "intercept";
 
   const key = draftKey(target, kind);
   const draft = round.drafts[key];
-  const picks = draft ? draft.picks : [0, 0, 0];
+  const submitted = kind === "decode" ? data.ownGuess : data.interceptGuess;
+  const picks = submitted || (draft ? draft.picks : [0, 0, 0]);
   const complete = picks.every((p) => p >= 1 && p <= 4);
 
   const handlePick = (i: number, n: number) => {
@@ -66,74 +73,55 @@ export default function StageGuess({
     setSubmitting(false);
   };
 
-  const submitted = kind === "decode" ? data.ownGuess : data.interceptGuess;
-
   // 다른 팀원이 고르고 있을 때만 짧게 알려줌
-  const otherEditor = draft && draft.editorUid !== me.uid ? draft.editorName : null;
+  const otherEditor = !submitted && draft && draft.editorUid !== me.uid ? draft.editorName : null;
   const picking = canAct && !submitted;
 
   return (
     <>
-      <h2 className="font-serif font-black text-[22px] leading-snug">
-        {kind === "intercept" ? `${targetTeam.name} 단서 가로채기` : "우리 단서 해독"}
-      </h2>
-      {kind === "decode" && picking && <KeywordGrid keywords={myTeam.keywords} teamId={myTeamId} />}
-      {picking ? (
-        <DigitPicker clues={data.clues} picks={picks} onPick={handlePick} disabled={submitting} teamId={target} />
+      {op ? (
+        <Ban small="INTERCEPT" sm op>
+          {targetTeam.name} 암호 훔치기
+        </Ban>
       ) : (
-        <ClueCards clues={data.clues} teamId={target} />
+        <Ban small="DECODE" sm>
+          우리 단서 풀기
+        </Ban>
       )}
 
-      {canAct && submitted && (
-        <div className="bg-white border-[1.5px] border-line rounded-2xl px-4 py-3 text-center">
-          <div className="text-xs font-bold text-muted">제출함</div>
-          <div className="font-mono font-bold text-[30px] tracking-[0.2em] mt-1">{submitted.join("-")}</div>
+      {isTargetEncryptor && kind === "decode" && <HoldCards code={data.code} />}
+
+      <GuessCard clues={data.clues} picks={picks} op={op} onPick={handlePick} disabled={!picking || submitting} />
+
+      {otherEditor && (
+        <div className="v-editor">
+          <b style={{ color: "#fff" }}>{otherEditor}</b>이(가) 같이 고르는 중
         </div>
       )}
 
-      {picking && (
-        <>
-          {otherEditor && (
-            <p className="text-xs text-muted text-center">
-              <b className="text-ink">{otherEditor}</b>이(가) 같이 고르는 중
-            </p>
-          )}
-          <Button
-            size="lg"
-            variant={kind === "intercept" && complete ? "red" : "default"}
-            className="w-full"
-            onClick={handleSubmit}
-            disabled={!complete || submitting}
-          >
-            {submitting
-              ? "제출하는 중..."
-              : complete
-              ? `${kind === "intercept" ? "가로채기" : "해독"} 제출 · ${picks.join("-")}`
-              : "숫자를 골라요"}
-          </Button>
-        </>
-      )}
+      {picking ? (
+        <button
+          type="button"
+          className={op ? "v-gbtn slim red" : "v-gbtn slim"}
+          onClick={handleSubmit}
+          disabled={!complete || submitting}
+        >
+          {submitting
+            ? "제출하는 중…"
+            : complete
+            ? `${op ? "훔치기" : "풀기"} 제출 · ${picks.join("-")}`
+            : "번호 3개 선택"}
+        </button>
+      ) : submitted ? (
+        <div className="v-note">
+          우리 팀 답 제출함 · <b className="v-orb" style={{ color: "#ffd44d" }}>{submitted.join("-")}</b>
+        </div>
+      ) : isTargetEncryptor ? (
+        <div className="v-note warn">출제자는 말하지 말고 지켜봐요. 표정도 조심!</div>
+      ) : null}
 
-      {!canAct && kind === "decode" && isTargetEncryptor && (
-        <>
-          <HoldCode code={data.code} />
-          <div className="bg-white border-[1.5px] border-line rounded-2xl px-4 py-3 text-[13px]">
-            {submitted ? (
-              <>
-                <b className="font-black">우리 팀 답 제출함 · {submitted.join("-")}</b>
-                <span className="text-muted"> 상대 팀이 끝나면 다음으로 넘어가요</span>
-              </>
-            ) : (
-              <>
-                <b className="font-black">말하지 말고 지켜봐요.</b>
-                <span className="text-muted"> 팀원들이 해독하는 동안 표정도 조심!</span>
-              </>
-            )}
-          </div>
-        </>
-      )}
-
-      <ClueHistory title={`${targetTeam.name} 지난 단서`} accumulation={targetTeam.clueAccumulation} />
+      <ClueTabs key={kind} myHist={myHist} opHist={opHist} myKeywords={myTeam.keywords} defaultTab={op ? "op" : "me"} />
+      <VsFoot>{wait}</VsFoot>
     </>
   );
 }

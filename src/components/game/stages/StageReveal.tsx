@@ -1,9 +1,9 @@
 "use client";
-import { Button } from "@/components/ui/button";
 import type { Round, TeamState, TeamId } from "@/types/game";
-import { cn } from "@/lib/utils";
+import { otherTeamOf } from "@/types/game";
+import { Ban, ClueTabs, VsFoot, type ClueHist } from "../vs";
 
-// 다 같이 공개: 두 팀 결과를 한 번에 (우리 팀 먼저), 모든 폰이 같은 결과를 본다
+// ④ 공개: 팀별 성적표 (왼쪽 우리 팀, 오른쪽 상대 팀) — 모든 폰이 같은 결과를 본다
 export default function StageReveal({
   round,
   myTeamId,
@@ -11,6 +11,11 @@ export default function StageReveal({
   otherTeam,
   acked,
   allAcked,
+  ackedCount,
+  presentCount,
+  myHist,
+  opHist,
+  wait,
   onAck,
   onSkip,
 }: {
@@ -20,102 +25,102 @@ export default function StageReveal({
   otherTeam: TeamState;
   acked: boolean;
   allAcked: boolean;
+  ackedCount: number;
+  presentCount: number;
+  myHist: ClueHist;
+  opHist: ClueHist;
+  wait: React.ReactNode;
   onAck: () => void;
   onSkip: () => void;
 }) {
-  const otherId: TeamId = myTeamId === "white" ? "black" : "white";
+  const opId = otherTeamOf(myTeamId);
+  const hasIntercept = round.roundNumber >= 2;
+  const my = round[myTeamId];
+  const op = round[opId];
+
   return (
     <>
-      <TeamResult round={round} target={myTeamId} mine targetTeam={myTeam} otherTeam={otherTeam} />
-      <TeamResult round={round} target={otherId} mine={false} targetTeam={otherTeam} otherTeam={myTeam} />
+      <Ban small="RESULT">{round.roundNumber}라운드 결과</Ban>
+      <div className="v-two">
+        <div className="v-col cb">
+          <div className="ch">{myTeam.name} (우리)</div>
+          <Item q="우리 암호 풀기" ok={my.ownCorrect === true} yes="맞힘" no="틀림" badge="yc" />
+          <Item
+            q="상대 암호 훔치기"
+            ok={op.intercepted === true}
+            yes="훔침!"
+            no="못 훔침"
+            badge="st"
+            none={!hasIntercept}
+          />
+        </div>
+        <div className="v-col cr">
+          <div className="ch">{otherTeam.name}</div>
+          <Item q="자기 암호 풀기" ok={op.ownCorrect === true} yes="맞힘" no="틀림" badge="yc" />
+          <Item
+            q="우리 암호 훔치기"
+            ok={my.intercepted === true}
+            yes="훔침!"
+            no="못 훔침"
+            badge="st"
+            none={!hasIntercept}
+          />
+        </div>
+      </div>
+      <div className="v-codes">
+        <div>
+          <span className="v-tag b">{myTeam.name} 암호</span>
+          <b>{my.code.join(" ")}</b>
+        </div>
+        <div>
+          <span className="v-tag r">{otherTeam.name} 암호</span>
+          <b>{op.code.join(" ")}</b>
+        </div>
+      </div>
 
-      <p className="text-[13px] text-muted text-center">단서는 기록지의 번호 칸에 자동으로 정리돼요</p>
-
-      <Button size="lg" className="w-full" onClick={onAck} disabled={acked}>
-        {acked ? "확인함 · 다른 사람 기다리는 중" : "확인"}
-      </Button>
+      <button type="button" className="v-gbtn slim" onClick={onAck} disabled={acked}>
+        {acked ? `확인함 · 기다리는 중 (${ackedCount}/${presentCount})` : "확인"}
+      </button>
       {acked && !allAcked && (
-        <Button variant="ghost" size="sm" className="w-full" onClick={onSkip}>
+        <button type="button" className="v-link" onClick={onSkip}>
           기다리지 않고 넘어가기
-        </Button>
+        </button>
       )}
+
+      <ClueTabs key="reveal" myHist={myHist} opHist={opHist} myKeywords={myTeam.keywords} />
+      <VsFoot>{wait}</VsFoot>
     </>
   );
 }
 
-function TeamResult({
-  round,
-  target,
-  mine,
-  targetTeam,
-  otherTeam,
+// 한 줄: 질문 / 결과 / (점수가 바뀐 경우만) 배지 — 배지 자리는 늘 비워 둬서 양쪽 줄이 맞음
+function Item({
+  q,
+  ok,
+  yes,
+  no,
+  badge,
+  none,
 }: {
-  round: Round;
-  target: TeamId;
-  mine: boolean;
-  targetTeam: TeamState;
-  otherTeam: TeamState;
+  q: string;
+  ok: boolean;
+  yes: string;
+  no: string;
+  badge: "yc" | "st";
+  none?: boolean;
 }) {
-  const data = round[target];
-  const hasIntercept = round.roundNumber >= 2;
-  const intercepted = data.intercepted === true;
-  const decoded = data.ownCorrect === true;
-  const dark = target === "black";
+  // 경고는 틀렸을 때, 훔침 ★는 맞혔을 때 생김
+  const show = !none && (badge === "yc" ? !ok : ok);
   return (
-    <div
-      className={cn(
-        "relative rounded-[20px] px-4 pt-[18px] pb-3 text-center mt-2",
-        dark ? "bg-bt text-bt-ink" : "bg-wt text-wt-ink border-2 border-wt-ink"
+    <div className="it">
+      <span className="q">{q}</span>
+      {none ? (
+        <span className="v-mk x">1라운드 없음</span>
+      ) : (
+        <span className={`v-mk ${ok ? "y" : "n"}`}>{ok ? yes : no}</span>
       )}
-    >
-      <div className="flex justify-center items-center gap-1.5">
-        <span
-          className={cn(
-            "text-[13px] font-black rounded-full px-2.5 py-0.5",
-            dark ? "bg-bt-ink text-bt" : "bg-wt-ink text-wt"
-          )}
-        >
-          {targetTeam.name}
-        </span>
-        <span className="text-[11px] tracking-[0.2em] font-bold opacity-70">암호{mine ? " · 우리 팀" : ""}</span>
-      </div>
-      <div className="font-mono font-bold text-[40px] tracking-[0.2em] mt-1 mb-2">{data.code.join("·")}</div>
-      <div className="flex flex-col gap-1.5 text-left">
-        <ResultRow label={`${targetTeam.name} 해독`} guess={data.ownGuess} ok={decoded} />
-        {hasIntercept && (
-          <ResultRow label={`${otherTeam.name} 가로채기`} guess={data.interceptGuess} ok={intercepted} />
-        )}
-      </div>
-      <div className={cn("flex flex-col gap-1 mt-2.5 pt-2 border-t text-left", dark ? "border-white/20" : "border-wt-ink/20")}>
-        {data.clues.map((c, i) => (
-          <div key={i} className="flex items-center gap-2 text-[15px]">
-            <span className="font-black flex-1 min-w-0 break-all">{c}</span>
-            <span className="font-mono font-bold">→ {data.code[i]}</span>
-            {mine && (
-              <span className="text-xs opacity-60 w-16 text-right truncate">
-                {targetTeam.keywords[data.code[i] - 1] || ""}
-              </span>
-            )}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-// 성공은 초록 ✓, 실패는 빨강 ✕ (어느 팀에 좋은지와 상관없이 글자 그대로)
-function ResultRow({ label, guess, ok }: { label: string; guess: number[] | null; ok: boolean }) {
-  return (
-    <div className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-bold bg-white text-ink">
-      <span className="min-w-0">{label}</span>
-      <span className="font-mono text-muted">{(guess || []).join("-") || "—"}</span>
-      <span
-        className={cn(
-          "ml-auto rounded-full px-2.5 py-0.5 text-[13px] font-black whitespace-nowrap",
-          ok ? "bg-ok text-white" : "bg-stamp text-white"
-        )}
-      >
-        {ok ? "✓ 성공" : "✕ 실패"}
+      <span className="bln">
+        {show && <span className={`v-badge ${badge}`}>{badge === "yc" ? "경고 +1" : "★ +1"}</span>}
       </span>
     </div>
   );

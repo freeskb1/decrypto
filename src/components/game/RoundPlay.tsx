@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   subscribeTeam,
   subscribeRound,
+  subscribeAllRounds,
   advanceFromStage,
   ackReveal,
   serverNow,
@@ -15,7 +16,8 @@ import StageEncrypting from "./stages/StageEncrypting";
 import StageGuess from "./stages/StageGuess";
 import StageReveal from "./stages/StageReveal";
 import NoteSheet from "./NoteSheet";
-import { Screen, StatusBar, MeLine, WaitLine, nameList } from "./ui";
+import { nameList } from "./ui";
+import { VsScreen, VsLoading, VsHeader, WaitBox, buildHistory, stageNo } from "./vs";
 
 export default function RoundPlay({
   room,
@@ -29,6 +31,7 @@ export default function RoundPlay({
   const [white, setWhite] = useState<TeamState | null>(null);
   const [black, setBlack] = useState<TeamState | null>(null);
   const [round, setRound] = useState<Round | null>(null);
+  const [allRounds, setAllRounds] = useState<Round[]>([]);
   const [showNoteSheet, setShowNoteSheet] = useState(false);
   const [now, setNow] = useState(() => serverNow());
   const advanceRef = useRef<{ key: string; at: number }>({ key: "", at: 0 });
@@ -37,10 +40,12 @@ export default function RoundPlay({
     const u1 = subscribeTeam(room.id, "white", setWhite);
     const u2 = subscribeTeam(room.id, "black", setBlack);
     const u3 = subscribeRound(room.id, room.roundNumber, setRound);
+    const u4 = subscribeAllRounds(room.id, setAllRounds);
     return () => {
       u1();
       u2();
       u3();
+      u4();
     };
   }, [room.id, room.roundNumber]);
 
@@ -82,11 +87,7 @@ export default function RoundPlay({
   }, [round, room.id, room.phase, isReveal, allAcked, now]);
 
   if (!white || !black || !round || !me?.team) {
-    return (
-      <Screen>
-        <div className="p-6 text-sm text-muted">불러오는 중...</div>
-      </Screen>
-    );
+    return <VsLoading />;
   }
 
   const meP: Player = me;
@@ -136,21 +137,21 @@ export default function RoundPlay({
       roleMuted = true;
     }
     if (pendingEncryptors.length === 0) {
-      wait = "단서 공개로 넘어가는 중…";
+      wait = "풀기로 넘어가는 중…";
       waitTone = "ok";
     } else if (timerRunning) {
       const t = pendingEncryptors[0];
       wait = (
         <>
-          기다리는 중: {teamOf(t).name} 암호전달자 <b className="font-black">{nick(round[t].encryptorUid)}</b>
+          기다리는 중: {teamOf(t).name} 출제자 <b className="font-black">{nick(round[t].encryptorUid)}</b>
           {" · "}남은 시간{" "}
-          <span className="font-mono font-bold text-stamp">{formatTimer(timeLeft)}</span>
+          <span className="font-mono font-bold " style={{ color: "#ffd44d" }}>{formatTimer(timeLeft)}</span>
         </>
       );
     } else {
       wait = (
         <>
-          기다리는 중: 암호전달자{" "}
+          기다리는 중: 출제자{" "}
           <b className="font-black">
             {nameList(pendingEncryptors.map((t) => nick(round[t].encryptorUid)))}
           </b>
@@ -170,20 +171,20 @@ export default function RoundPlay({
     const notDone = (["white", "black"] as TeamId[]).filter((t) =>
       isDecode ? !round[t].ownGuess : !round[otherTeamOf(t)].interceptGuess
     );
-    const label = isDecode ? "해독" : "가로채기";
+    const label = isDecode ? "풀기" : "훔치기";
     wait =
       notDone.length === 0 ? (
         "넘어가는 중…"
       ) : (
         <>
           기다리는 중: <b className="font-black">{nameList(notDone.map((t) => teamOf(t).name))}</b> {label}
-          <span className="block text-muted text-xs mt-0.5">
+          <small>
             {isDecode
               ? round.roundNumber >= 2
-                ? "두 팀 다 해독하면 상대 단서 가로채기로 넘어가요"
-                : "두 팀 다 해독하면 같이 공개해요 (1라운드는 가로채기 없음)"
-              : "두 팀 다 가로채면 같이 공개해요"}
-          </span>
+                ? "두 팀 다 풀면 상대팀 암호 훔치기로 넘어가요"
+                : "두 팀 다 풀면 같이 공개해요 (1라운드는 훔치기 없음)"
+              : "두 팀 다 훔치기를 내면 같이 공개해요"}
+          </small>
         </>
       );
     if (notDone.length === 0) waitTone = "ok";
@@ -196,7 +197,7 @@ export default function RoundPlay({
       <>
         다음: <b className="font-black">{next}</b> · 모두 확인하면 넘어가요 ({ackedCount}/{present.length})
         {notYet.length > 0 && (
-          <span className="block text-muted text-xs mt-0.5">기다리는 중: {nameList(notYet, 4)}</span>
+          <small>기다리는 중: {nameList(notYet, 4)}</small>
         )}
       </>
     );
@@ -208,78 +209,98 @@ export default function RoundPlay({
     waitTone = "muted";
   }
 
+  // 지난 단서 (공개된 라운드만, 이번 라운드는 공개 단계부터)
+  const rounds = allRounds.map((r) => (r.roundNumber === round.roundNumber ? round : r));
+  const myHist = buildHistory(rounds, myTeamId);
+  const opHist = buildHistory(rounds, otherTeamOf(myTeamId));
+  void role;
+  void roleMuted;
+
   return (
-    <Screen>
-      <StatusBar
-        roundLabel={`R${round.roundNumber} / ${MAX_ROUNDS}`}
+    <VsScreen>
+      <VsHeader
+        myTeamId={myTeamId}
         white={white}
         black={black}
+        players={players}
+        label={`ROUND ${round.roundNumber}`}
+        stage={stageNo(stage)}
+        skipIntercept={round.roundNumber < 2}
         onOpenNotes={() => setShowNoteSheet(true)}
       />
-      <MeLine teamId={myTeamId} teamName={myTeam.name} role={role} muted={roleMuted} />
 
-      <div className="flex-1 flex flex-col gap-3 px-4 py-3.5">
-        {timeOver && (
-          <div className="rounded-2xl bg-stamp text-white px-4 py-3 text-center">
-            <div className="font-serif font-black text-[20px]">시간 종료</div>
-            <div className="text-[13px] font-bold mt-0.5">
-              {nick(round[pendingEncryptors[0]].encryptorUid)}님, 지금 바로 단서를 확정해주세요
-            </div>
+      {timeOver && (
+        <div className="v-card" style={{ background: "#ff4d6a", color: "#fff", textAlign: "center" }}>
+          <div className="v-dh" style={{ fontSize: 22 }}>시간 종료</div>
+          <div style={{ fontSize: 13, fontWeight: 700 }}>
+            {nick(round[pendingEncryptors[0]].encryptorUid)}님, 지금 바로 단서를 확정해주세요
           </div>
-        )}
-
-        {stage === "encrypting" && (
-          <StageEncrypting
-            room={room}
-            round={round}
-            myTeam={myTeam}
-            myTeamId={myTeamId}
-            me={me}
-            encryptorName={nick(round[myTeamId].encryptorUid)}
-            canTakeOver={encAway || myTimeOver}
-            takeOverReason={
-              encAway
-                ? `${nick(round[myTeamId].encryptorUid)}님 연결이 끊겼어요`
-                : "시간이 다 됐어요"
-            }
-          />
-        )}
-
-        {guessStage && (
-          <StageGuess
-            room={room}
-            round={roundP}
-            target={guessStage.target}
-            kind={guessStage.kind}
-            myTeamId={myTeamId}
-            me={meP}
-            myTeam={myTeam}
-            targetTeam={teamOf(guessStage.target)}
-            actingTeam={myTeam}
-          />
-        )}
-
-        {isReveal && (
-          <StageReveal
-            round={roundP}
-            myTeamId={myTeamId}
-            myTeam={myTeam}
-            otherTeam={teamOf(otherTeamOf(myTeamId))}
-            acked={!!acks[meP.uid]}
-            allAcked={allAcked}
-            onAck={() => {
-              ackReveal(room.id, roundP.roundNumber, meP.uid).catch(() => {});
-            }}
-            onSkip={() => {
-              advanceFromStage(room.id, roundP.roundNumber, roundP.stage).catch(() => {});
-            }}
-          />
-        )}
-
-        <div className="mt-auto pt-1">
-          <WaitLine tone={waitTone}>{wait}</WaitLine>
         </div>
-      </div>
+      )}
+
+      {stage === "encrypting" && (
+        <StageEncrypting
+          room={room}
+          round={round}
+          myTeam={myTeam}
+          myTeamId={myTeamId}
+          me={me}
+          encryptorName={nick(round[myTeamId].encryptorUid)}
+          canTakeOver={encAway || myTimeOver}
+          takeOverReason={
+            encAway ? `${nick(round[myTeamId].encryptorUid)}님 연결이 끊겼어요` : "시간이 다 됐어요"
+          }
+          myHist={myHist}
+          opHist={opHist}
+          wait={<WaitBox ok={waitTone === "ok"}>{wait}</WaitBox>}
+        />
+      )}
+
+      {guessStage && (
+        <StageGuess
+          room={room}
+          round={roundP}
+          target={guessStage.target}
+          kind={guessStage.kind}
+          myTeamId={myTeamId}
+          me={meP}
+          myTeam={myTeam}
+          targetTeam={teamOf(guessStage.target)}
+          actingTeam={myTeam}
+          myHist={myHist}
+          opHist={opHist}
+          wait={<WaitBox ok={waitTone === "ok"}>{wait}</WaitBox>}
+        />
+      )}
+
+      {isReveal && (
+        <StageReveal
+          round={roundP}
+          myTeamId={myTeamId}
+          myTeam={myTeam}
+          otherTeam={teamOf(otherTeamOf(myTeamId))}
+          acked={!!acks[meP.uid]}
+          allAcked={allAcked}
+          ackedCount={ackedCount}
+          presentCount={present.length}
+          myHist={myHist}
+          opHist={opHist}
+          wait={<WaitBox ok={waitTone === "ok"}>{wait}</WaitBox>}
+          onAck={() => {
+            ackReveal(room.id, roundP.roundNumber, meP.uid).catch(() => {});
+          }}
+          onSkip={() => {
+            advanceFromStage(room.id, roundP.roundNumber, roundP.stage).catch(() => {});
+          }}
+        />
+      )}
+
+      {stage === "settled" && (
+        <div className="v-ringwrap" style={{ marginTop: 30 }}>
+          <div className="v-ring" />
+          <div className="v-note">다음 라운드 준비 중…</div>
+        </div>
+      )}
 
       {showNoteSheet && (
         <NoteSheet
@@ -290,6 +311,6 @@ export default function RoundPlay({
           onClose={() => setShowNoteSheet(false)}
         />
       )}
-    </Screen>
+    </VsScreen>
   );
 }

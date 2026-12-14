@@ -87,8 +87,8 @@ export default function NoteSheet({
             <div className="grid grid-cols-[28px_1fr_44px_44px_36px] gap-1.5 px-3 py-1.5 border-b border-line text-[10px] font-bold text-muted">
               <span>#</span>
               <span>단서</span>
-              <span className="text-center">{otherTeamOf(tab) === myTeamId ? "우리 가로" : "가로채기"}</span>
-              <span className="text-center">해독</span>
+              <span className="text-center">{otherTeamOf(tab) === myTeamId ? "우리 훔침" : "훔치기"}</span>
+              <span className="text-center">풀기</span>
               <span className="text-center">정답</span>
             </div>
             {rounds.length === 0 && (

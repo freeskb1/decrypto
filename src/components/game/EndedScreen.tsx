@@ -1,13 +1,12 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { subscribeTeam, rematchNewTeams } from "@/lib/game";
 import { hubReturnUrl, goToHub } from "@/lib/hub";
 import type { Room, Player, TeamState, TeamId } from "@/types/game";
-import { cn, formatScore } from "@/lib/utils";
-import { Screen, StatusBar, KeywordGrid } from "./ui";
+import { otherTeamOf } from "@/types/game";
+import { Ban, VsFoot, VsHeader, VsLoading, VsScreen } from "./vs";
 import NoteSheet from "./NoteSheet";
 
 export default function EndedScreen({
@@ -41,19 +40,17 @@ export default function EndedScreen({
   }, [room.hubSid]);
 
   if (!white || !black || !me?.team) {
-    return (
-      <Screen>
-        <div className="p-6 text-sm text-muted">불러오는 중...</div>
-      </Screen>
-    );
+    return <VsLoading />;
   }
 
   const myTeamId: TeamId = me.team;
   const isDraw = room.winner === "draw";
   const winnerTeam = room.winner === "white" ? white : room.winner === "black" ? black : null;
   const myWon = room.winner === myTeamId;
-  const stamp = isDraw ? "공동 승리" : winnerTeam ? `${winnerTeam.name} 승리` : "게임 끝";
-  const score = (t: TeamState) => t.interceptionTokens - t.miscommunicationTokens;
+  const title = isDraw ? "DRAW" : myWon ? "WIN!" : winnerTeam ? "LOSE" : "END";
+  const sub = isDraw ? "공동 승리" : winnerTeam ? `${winnerTeam.name} 승리` : "게임 끝";
+  const oppId = otherTeamOf(myTeamId);
+  const oppTeam = oppId === "white" ? white : black;
   const tb = room.tiebreak;
 
   const handleRematch = async () => {
@@ -75,91 +72,70 @@ export default function EndedScreen({
   };
 
   return (
-    <Screen>
-      <StatusBar
-        roundLabel={`R${room.roundNumber} 종료`}
+    <VsScreen>
+      <VsHeader
+        myTeamId={myTeamId}
         white={white}
         black={black}
+        players={players}
+        label="FINAL"
         onOpenNotes={() => setShowNotes(true)}
       />
-      <div className="flex-1 flex flex-col gap-3 px-4 py-4">
-        <div className="relative bg-white border-2 border-ink rounded-[20px] px-4 py-[18px] text-center mt-2">
-          <span className="stamp-mark absolute -right-1.5 -top-3.5 border-[3px] border-stamp text-stamp rounded-lg px-2.5 py-1 font-serif font-black text-[15px] bg-white/85">
-            {stamp}
-          </span>
-          <div className="text-[11px] tracking-[0.2em] font-bold text-muted">끝난 이유</div>
-          <div className="font-serif font-black text-[21px] leading-snug mt-2 mb-1">
-            {room.endReason || "게임이 끝났어요"}
-          </div>
-          <div className="text-[13px] text-muted mb-3">
-            {isDraw ? "두 팀 모두 잘했어요" : myWon ? "우리 팀이 이겼어요!" : "아쉬워요. 다음 판에 다시!"}
-          </div>
-          <div className="flex flex-col gap-1.5 text-left">
-            {(["white", "black"] as TeamId[]).map((t) => {
-              const team = t === "white" ? white : black;
-              const lost = !isDraw && room.winner !== null && room.winner !== t;
-              return (
-                <div
-                  key={t}
-                  className={cn(
-                    "flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-bold",
-                    lost ? "bg-got text-stamp" : "bg-paper text-ok"
-                  )}
-                >
-                  <span className="min-w-0">
-                    {team.name} · 가로채기 {team.interceptionTokens} · 해독 실패 {team.miscommunicationTokens}
-                  </span>
-                  <span className="ml-auto font-mono">{formatScore(score(team))}</span>
-                </div>
-              );
-            })}
-          </div>
+      <div
+        className="v-big2"
+        style={{ marginTop: 18, fontSize: 46, ...(title === "LOSE" ? { color: "#ff8f8f", textShadow: "0 0 16px #ff3d55, 0 3px 0 #7a1020" } : {}) }}
+      >
+        {title}
+      </div>
+      <Ban>{sub}</Ban>
+      <div className="v-card" style={{ textAlign: "center" }}>
+        <div className="v-dh" style={{ fontSize: 18 }}>{room.endReason || "게임이 끝났어요"}</div>
+      </div>
+
+      {tb && (tb.white || tb.black) && (
+        <div className="v-card" style={{ fontSize: 13 }}>
+          <div className="v-dh" style={{ fontSize: 16, marginBottom: 2 }}>상대 키워드 맞히기</div>
+          {(["white", "black"] as TeamId[]).map((t) => {
+            const g = t === "white" ? tb.white : tb.black;
+            const team = t === "white" ? white : black;
+            return (
+              <div key={t}>
+                <b>{team.name}</b>
+                <span style={{ color: "#6a7090" }}> · {g ? g.join(", ") : "—"}</span>
+              </div>
+            );
+          })}
         </div>
+      )}
 
-        {tb && (tb.white || tb.black) && (
-          <div className="bg-white border-[1.5px] border-line rounded-2xl px-3 py-2.5 text-xs">
-            <b className="font-bold">상대 키워드 맞히기</b>
-            {(["white", "black"] as TeamId[]).map((t) => {
-              const g = t === "white" ? tb.white : tb.black;
-              const team = t === "white" ? white : black;
-              return (
-                <div key={t} className="mt-1">
-                  <span className="font-bold">{team.name}</span>
-                  <span className="text-muted"> · {g ? g.join(", ") : "—"}</span>
-                </div>
-              );
-            })}
-          </div>
-        )}
-
-        {(["white", "black"] as TeamId[]).map((t) => {
-          const team = t === "white" ? white : black;
-          return (
-            <div key={t}>
-              <div className="text-xs font-bold text-muted mb-1.5 px-1">{team.name} 키워드</div>
-              <KeywordGrid keywords={team.keywords} teamId={t} />
+      <div className="v-sw">
+        <div className="v-swl">
+          <span className="v-tag r">{oppTeam.name}</span> 비밀 단어
+        </div>
+        <div className="v-swg">
+          {oppTeam.keywords.map((w, i) => (
+            <div key={i}>
+              <span className="v-dn">{i + 1}</span>
+              {w}
             </div>
-          );
-        })}
-
-        <div className="mt-auto flex flex-col gap-2 pt-2">
-          <Button size="lg" className="w-full" onClick={handleRematch} disabled={busy}>
-            다시 하기 · 팀 새로 섞기
-          </Button>
-          {hasHub ? (
-            <Button size="lg" variant="outline" className="w-full" onClick={handleHub}>
-              말랑월드로
-            </Button>
-          ) : (
-            <Button size="lg" variant="outline" className="w-full" onClick={() => router.push("/")}>
-              처음 화면으로
-            </Button>
-          )}
-          <p className="text-xs text-muted text-center">
-            다시 하면 새 키워드로 시작해요 (이 모임에서 나온 키워드는 다시 안 나와요)
-          </p>
+          ))}
         </div>
       </div>
+
+      <VsFoot>
+        <button type="button" className="v-gbtn" onClick={handleRematch} disabled={busy}>
+          한 판 더! · 팀 새로 섞기
+        </button>
+        {hasHub ? (
+          <button type="button" className="v-sbtn" onClick={handleHub}>
+            말랑월드로
+          </button>
+        ) : (
+          <button type="button" className="v-sbtn" onClick={() => router.push("/")}>
+            처음 화면으로
+          </button>
+        )}
+      </VsFoot>
 
       {showNotes && (
         <NoteSheet
@@ -171,6 +147,6 @@ export default function EndedScreen({
           onClose={() => setShowNotes(false)}
         />
       )}
-    </Screen>
+    </VsScreen>
   );
 }

@@ -962,15 +962,15 @@ function judgeEndOfRound(room: any, roundNumber: number) {
 
   if (whiteWins && !blackWins) {
     const why: string[] = [];
-    if (wI >= 2) why.push(`${wName} 가로채기 2번`);
-    if (bM >= 2) why.push(`${bName} 해독 실패 2번`);
+    if (wI >= 2) why.push(`${wName} 상대 암호 2번 훔침`);
+    if (bM >= 2) why.push(`${bName} 경고 2장`);
     endGame(room, "white", why.join(" · "));
     return;
   }
   if (blackWins && !whiteWins) {
     const why: string[] = [];
-    if (bI >= 2) why.push(`${bName} 가로채기 2번`);
-    if (wM >= 2) why.push(`${wName} 해독 실패 2번`);
+    if (bI >= 2) why.push(`${bName} 상대 암호 2번 훔침`);
+    if (wM >= 2) why.push(`${wName} 경고 2장`);
     endGame(room, "black", why.join(" · "));
     return;
   }

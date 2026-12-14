@@ -1,0 +1,226 @@
+/* ===== VS 대결 테마 (게임 화면 전용) =====
+   파랑 = 우리 팀, 빨강 = 상대 팀 (팀 이름은 팀이 정함) */
+.v-root {
+  min-height: 100dvh;
+  background: #0b0f22;
+  display: flex;
+  justify-content: center;
+  color: #e9f1ff;
+}
+.v-ph {
+  width: 100%;
+  max-width: 448px;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(160deg, #1a2a6b 0%, #1a2a6b 48%, #6b1a2e 52%, #6b1a2e 100%);
+  font-size: 13px;
+  font-family: "Noto Sans KR", system-ui, sans-serif;
+}
+.v-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 14px 14px;
+  background: linear-gradient(rgba(5, 8, 20, 0.25), rgba(5, 8, 20, 0.75));
+}
+.v-dh { font-family: "Do Hyeon", sans-serif; font-weight: 400; }
+.v-orb { font-family: Orbitron, sans-serif; }
+@keyframes v-spin { to { transform: rotate(360deg); } }
+@keyframes v-pulse { 50% { box-shadow: 0 0 0 6px rgba(80, 255, 200, 0), 0 0 22px rgba(80, 255, 200, 0.7); } }
+@media (prefers-reduced-motion: reduce) { .v-root * { animation: none !important; } }
+
+/* ----- 상단: VS + 단계 ----- */
+.v-stick {
+  position: sticky; top: 0; z-index: 30;
+  margin: 0 -14px; padding: 12px 14px 9px;
+  background: #18245c;
+  display: flex; flex-direction: column; gap: 7px;
+  box-shadow: 0 6px 10px rgba(5, 8, 20, 0.35);
+}
+.v-vs { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 6px; }
+.v-tm { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; }
+.v-tm > b { font: 400 16px "Do Hyeon"; color: #fff; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v-faces { display: flex; }
+.v-faces span { width: 28px; height: 28px; border-radius: 50%; border: 2px solid #fff; margin-left: -7px; display: grid; place-items: center; font: 400 13px "Do Hyeon"; color: #fff; }
+.v-faces span:first-child { margin-left: 0; }
+.v-faces.fb span { background: #3d6bff; }
+.v-faces.fr span { background: #ff4d6a; }
+.v-faces span.more { background: rgba(0, 0, 0, 0.5) !important; font-size: 11px; }
+.v-x { font: 900 24px Orbitron; color: #ffd44d; text-shadow: 0 0 10px #ffb400, 0 2px 0 #7a4b00; font-style: italic; }
+.v-mid { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.v-mid small { font: 700 9px Orbitron; color: #dfe6ff; white-space: nowrap; }
+.v-notes { margin-top: 2px; font: 400 11px "Do Hyeon"; color: #c9d2ff; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 6px; padding: 1px 6px; background: rgba(255, 255, 255, 0.08); cursor: pointer; }
+
+.v-sc { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
+.v-sc .lbl { font: 400 12px "Do Hyeon"; color: #c9d2ff; margin-right: 1px; }
+.v-sc .lbl + .lbl, .v-sc .gap { margin-left: 5px; }
+.v-sc .st { font-style: normal; font-size: 13px; color: rgba(255, 255, 255, 0.25); }
+.v-sc .st.on { color: #ffd44d; text-shadow: 0 0 6px #ffb400; }
+.v-sc .yc { display: inline-block; width: 9px; height: 12px; border-radius: 2px; border: 1.2px solid rgba(255, 255, 255, 0.35); }
+.v-sc .yc.on { background: #ffd23f; border-color: #ffd23f; }
+
+.v-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
+.v-steps div { text-align: center; }
+.v-steps i { display: block; height: 12px; border-radius: 6px; background: rgba(255, 255, 255, 0.18); border: 1.5px solid rgba(255, 255, 255, 0.35); }
+.v-steps .done i { background: #8fa8ff; border-color: #8fa8ff; }
+.v-steps .on i { background: linear-gradient(90deg, #ffe27a, #ffb400); border-color: #fff; box-shadow: 0 0 10px #ffb400; }
+.v-steps .skip i { background: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.12) 0 4px, transparent 4px 8px); }
+.v-steps span { display: block; font: 400 12px "Do Hyeon"; color: #c9d2ff; margin-top: 3px; white-space: nowrap; }
+.v-steps .on span { color: #ffd44d; }
+.v-steps .skip span { opacity: 0.5; }
+
+/* ----- 제목 배너 ----- */
+.v-ban { text-align: center; font: 400 28px "Black Han Sans"; color: #fff; text-shadow: 0 3px 0 rgba(0, 0, 0, 0.4); line-height: 1.15; }
+.v-ban small { display: block; font: 400 14px "Do Hyeon"; color: #ffd44d; text-shadow: none; margin-bottom: 2px; }
+.v-ban.sm { font-size: 21px; display: flex; align-items: baseline; justify-content: center; gap: 6px; flex-wrap: wrap; }
+.v-ban.sm small { display: inline; font-size: 12px; margin: 0; }
+.v-ban.op { color: #ffb3c1; }
+.v-note { text-align: center; font: 400 15px "Do Hyeon"; color: #dfe6ff; }
+.v-note.warn { color: #ffd44d; }
+.v-big2 { font: 400 36px "Black Han Sans"; text-align: center; color: #ffd44d; text-shadow: 0 0 16px #ffb400, 0 3px 0 #7a4b00; }
+
+/* ----- 버튼 ----- */
+.v-gbtn {
+  display: block; width: 100%; border: 0; cursor: pointer;
+  border-radius: 14px; padding: 13px; text-align: center;
+  font: 400 21px "Do Hyeon"; color: #06221a;
+  background: linear-gradient(#7dffd6, #27d9a0);
+  box-shadow: 0 4px 0 #13805d, 0 0 18px rgba(80, 255, 200, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.6);
+}
+.v-gbtn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 2px 0 #13805d; }
+.v-gbtn:disabled { filter: grayscale(1) brightness(0.6); cursor: default; }
+.v-gbtn.red { color: #2a0508; background: linear-gradient(#ff8f8f, #ff3d55); box-shadow: 0 4px 0 #9b1528, 0 0 18px rgba(255, 60, 90, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.5); }
+.v-gbtn.slim { padding: 9px; font-size: 18px; border-radius: 11px; }
+.v-foot { position: sticky; bottom: 0; z-index: 20; margin: auto -14px 0; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); background: linear-gradient(rgba(10, 12, 30, 0), rgba(10, 12, 30, 0.85) 30%); display: flex; flex-direction: column; gap: 8px; }
+.v-sbtn { width: 100%; border-radius: 12px; padding: 10px; text-align: center; font: 400 16px "Do Hyeon"; color: #fff; background: rgba(255, 255, 255, 0.1); border: 1.5px solid rgba(255, 255, 255, 0.45); display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; }
+.v-sbtn:disabled { opacity: 0.45; cursor: default; }
+.v-sbtn b { font-weight: 400; background: #ffd44d; color: #3a2a00; border-radius: 7px; padding: 0 6px; font-size: 13px; }
+.v-link { background: none; border: 0; color: #c9d2ff; font: 400 14px "Do Hyeon"; text-decoration: underline; cursor: pointer; padding: 4px; }
+
+/* ----- 기다리는 중 ----- */
+.v-wait { display: flex; align-items: flex-start; gap: 8px; background: rgba(0, 0, 0, 0.35); border-radius: 12px; padding: 8px 11px; font-size: 13px; color: #dfe6ff; line-height: 1.45; }
+.v-wait i { flex: none; width: 8px; height: 8px; border-radius: 50%; margin-top: 6px; background: #ffd44d; }
+.v-wait.ok i { background: #7dffd6; }
+.v-wait b { color: #fff; font-weight: 700; }
+.v-wait small { display: block; color: #a9b4e0; font-size: 12px; }
+.v-ringwrap { margin: 10px 0 2px; text-align: center; }
+.v-ring { width: 80px; height: 80px; border-radius: 50%; margin: 0 auto 10px; border: 6px solid rgba(255, 255, 255, 0.15); border-top-color: #ffd44d; animation: v-spin 1.2s linear infinite; }
+
+/* ----- 흰 카드 ----- */
+.v-card { border-radius: 14px; background: rgba(255, 255, 255, 0.96); color: #1a1f3a; padding: 8px 12px; box-shadow: 0 4px 0 rgba(0, 0, 0, 0.3); }
+
+/* 단서 + 번호 고르기 */
+.v-cl { display: flex; align-items: center; gap: 6px; padding: 5px 0; border-bottom: 1px dashed #d6d9e6; }
+.v-cl:last-child { border: 0; }
+.v-cl .w { flex: 1; min-width: 0; font: 400 21px "Do Hyeon"; word-break: break-all; line-height: 1.15; }
+.v-cl button { width: 36px; height: 36px; border: 0; border-radius: 9px; display: grid; place-items: center; font: 900 13px Orbitron; background: #eef0f7; color: #6a7090; cursor: pointer; padding: 0; }
+.v-cl button:disabled { cursor: default; }
+.v-cl button.used { opacity: 0.35; }
+.v-cl button.on { background: #3d6bff; color: #fff; box-shadow: 0 2px 0 #1c3aa3; opacity: 1; }
+.v-card.op .v-cl button.on { background: #ff4d6a; box-shadow: 0 2px 0 #a3182f; }
+.v-editor { text-align: center; font-size: 12px; color: #c9d2ff; }
+
+/* 암호 카드 (누르고 있으면 보임) */
+.v-secret { cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; background: none; border: 0; padding: 4px 0 0; width: 100%; color: inherit; }
+.v-flip { display: flex; gap: 8px; justify-content: center; }
+.v-flip span { position: relative; width: 58px; height: 76px; border-radius: 10px; background: linear-gradient(#ffe27a, #ffb400); display: grid; place-items: center; font: 900 32px Orbitron; color: #3a2500; box-shadow: 0 4px 0 #9b6a00; transform: rotate(-4deg); }
+.v-flip span:nth-child(2) { transform: rotate(3deg) translateY(-4px); }
+.v-flip.hide span { background: linear-gradient(#5a64a8, #2c3370); color: transparent; box-shadow: 0 4px 0 #1a1f4d; }
+.v-flip.hide span::after { content: "?"; position: absolute; inset: 0; display: grid; place-items: center; color: rgba(255, 255, 255, 0.55); font: 900 28px Orbitron; }
+.v-secret .hint { text-align: center; font: 400 14px "Do Hyeon"; color: #ffd44d; margin-top: 9px; }
+
+/* 단서 입력 */
+.v-inp { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px dashed #d6d9e6; }
+.v-inp:last-child { border: 0; }
+.v-inp b { width: 24px; height: 24px; border-radius: 6px; background: #ffb400; color: #3a2500; display: grid; place-items: center; font: 900 12px Orbitron; flex: none; }
+.v-inp em { font-style: normal; font: 400 15px "Do Hyeon"; width: 48px; flex: none; color: #3d6bff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v-inp input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font: 400 19px "Do Hyeon"; color: #1a1f3a; padding: 6px 0; }
+.v-inp input::placeholder { color: #a0a5bd; }
+.v-inp .done { flex: 1; font: 400 19px "Do Hyeon"; padding: 4px 0; }
+
+/* 단서 탭 + 4칸 박스 */
+.v-ktabs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px; background: rgba(0, 0, 0, 0.35); border-radius: 10px; padding: 3px; }
+.v-ktabs button { font: 400 15px "Do Hyeon"; border: 0; border-radius: 8px; padding: 4px; background: transparent; color: #c9d2ff; cursor: pointer; min-height: 32px; }
+.v-ktabs button.on { background: #3d6bff; color: #fff; }
+.v-ktabs button.on.op { background: #ff4d6a; }
+.v-dk { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 5px; border-radius: 12px; background: linear-gradient(#20306e, #141b45); border: 1.5px solid #6f8cff; overflow: hidden; }
+.v-dk.op { background: linear-gradient(#4a1f2c, #2a1018); border-color: #d1435f; }
+.v-dc { min-width: 0; display: flex; flex-direction: column; }
+.v-dc + .v-dc { border-left: 1px solid rgba(255, 255, 255, 0.13); }
+.v-dhd { display: flex; align-items: center; justify-content: center; gap: 4px; height: 34px; padding: 0 3px; border-bottom: 1px solid rgba(255, 255, 255, 0.13); background: rgba(0, 0, 0, 0.18); }
+.v-dhd b { font: 400 15px "Do Hyeon"; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v-dn { flex: none; width: 20px; height: 20px; border-radius: 50%; background: #ffd44d; color: #3a2a00; font: 900 11px Orbitron; display: inline-grid; place-items: center; }
+.v-dl { display: flex; flex-direction: column; padding: 2px 0 4px; min-height: 30px; }
+.v-dl span { display: flex; justify-content: space-between; align-items: center; gap: 2px; padding: 5px 6px; font-size: 12.5px; color: #dbe5ff; white-space: nowrap; overflow: hidden; }
+.v-dl span + span { border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.v-dk.op .v-dl span { color: #ffd0da; }
+.v-dl span > s { text-decoration: none; overflow: hidden; text-overflow: ellipsis; }
+.v-dl em { font-style: normal; font-size: 10px; opacity: 0.5; flex: none; }
+.v-dl span.new { background: rgba(255, 212, 77, 0.18); color: #fff3c4; }
+
+/* 키워드 공개 슬롯 */
+.v-kw { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+.v-kw div { position: relative; border-radius: 12px; background: linear-gradient(#2b3c8f, #18215a); border: 1.5px solid #7dffd6; box-shadow: 0 0 12px rgba(125, 255, 214, 0.6); padding: 18px 4px 14px; text-align: center; font: 400 20px "Do Hyeon"; color: #fff; word-break: break-all; }
+.v-kw div .v-dn { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); }
+
+/* 팀 발표 */
+.v-tn { background: linear-gradient(#2b3c8f, #18215a); border: 2px solid #8fa8ff; border-radius: 16px; padding: 10px 12px; text-align: center; }
+.v-tn small { display: block; font: 400 13px "Do Hyeon"; color: #c9d2ff; }
+.v-tn .nm { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 2px; min-height: 40px; }
+.v-tn .nm b { font: 400 30px "Black Han Sans"; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v-tn input { width: 100%; max-width: 210px; text-align: center; font: 400 24px "Black Han Sans"; color: #1a1f3a; border: 0; border-radius: 10px; padding: 4px 8px; outline: 3px solid #ffd44d; }
+.v-pen { width: 38px; height: 38px; border-radius: 10px; border: 0; background: #ffd44d; box-shadow: 0 3px 0 #a8840f; display: grid; place-items: center; cursor: pointer; flex: none; }
+.v-pen svg { width: 19px; height: 19px; }
+.v-mem { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px 14px; }
+.v-mem div { text-align: center; font: 400 15px "Do Hyeon"; color: #fff; max-width: 70px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v-mem i { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: #3d6bff; border: 3px solid #fff; font: 400 19px "Do Hyeon"; font-style: normal; margin: 0 auto 3px; }
+.v-mem.op i { background: #ff4d6a; width: 38px; height: 38px; font-size: 15px; }
+.v-mem i.me { box-shadow: 0 0 0 3px #ffd44d; }
+.v-guide { background: rgba(0, 0, 0, 0.3); border-radius: 12px; padding: 7px 10px; text-align: center; color: #dfe6ff; }
+.v-guide div { font: 400 15px "Do Hyeon"; padding: 3px 0; white-space: nowrap; }
+.v-guide b { font-weight: 400; color: #ffd44d; }
+
+/* 대기실 */
+.v-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.v-list div { background: rgba(255, 255, 255, 0.12); border-radius: 10px; padding: 8px; font: 400 16px "Do Hyeon"; color: #fff; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v-list div.host { background: rgba(255, 212, 77, 0.25); }
+.v-list div.away { opacity: 0.4; }
+.v-code { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.v-code b { font: 900 28px Orbitron; color: #ffd44d; letter-spacing: 0.15em; }
+
+/* 공개: 팀별 성적표 */
+.v-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 7px; }
+.v-col { border-radius: 14px; background: rgba(255, 255, 255, 0.96); color: #1a1f3a; padding: 0 0 6px; overflow: hidden; }
+.v-col .ch { font: 400 16px "Do Hyeon"; color: #fff; text-align: center; height: 32px; line-height: 32px; padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v-col.cb .ch { background: #3d6bff; }
+.v-col.cr .ch { background: #ff4d6a; }
+.v-col .it { height: 76px; display: flex; flex-direction: column; align-items: center; padding-top: 9px; }
+.v-col .it > * { flex: none; }
+.v-col .q { display: block; font-size: 12.5px; line-height: 17px; color: #6a7090; white-space: nowrap; }
+.v-mk { display: inline-block; font: 400 18px "Do Hyeon"; line-height: 24px; border-radius: 8px; padding: 0 11px; margin-top: 2px; }
+.v-mk.y { background: #d8f6e5; color: #137a43; }
+.v-mk.n { background: #ffe0e5; color: #c21d3a; }
+.v-mk.x { background: #eef0f7; color: #8a8fa8; font-size: 15px; }
+.v-col .bln { display: block; height: 19px; margin-top: 3px; }
+.v-badge { display: inline-block; font: 400 13px "Do Hyeon"; border-radius: 6px; padding: 1px 7px; }
+.v-badge.st { background: #fff1c2; color: #8a5a00; }
+.v-badge.yc { background: #ffd23f; color: #5a4300; }
+.v-codes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 7px; }
+.v-codes > div { text-align: center; background: rgba(0, 0, 0, 0.3); border-radius: 10px; padding: 6px; }
+.v-codes b { display: block; color: #ffd44d; font: 900 20px Orbitron; letter-spacing: 0.2em; margin-top: 3px; }
+.v-tag { display: inline-block; font: 400 13px "Do Hyeon"; color: #fff; border-radius: 7px; padding: 1px 8px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
+.v-tag.b { background: #3d6bff; }
+.v-tag.r { background: #ff4d6a; }
+
+/* 게임 끝: 비밀 단어 */
+.v-sw { background: rgba(255, 255, 255, 0.96); border-radius: 14px; padding: 9px 11px; color: #1a1f3a; }
+.v-swl { font: 400 15px "Do Hyeon"; text-align: center; margin-bottom: 7px; }
+.v-swg { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+.v-swg div { display: flex; flex-direction: column; align-items: center; gap: 3px; font: 400 16px "Do Hyeon"; background: #f0f2fa; border-radius: 9px; padding: 7px 2px; word-break: break-all; text-align: center; }
+
+/* 동점 입력 */
+.v-tb { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.v-tb label { display: flex; align-items: center; gap: 6px; background: rgba(255, 255, 255, 0.96); border-radius: 10px; padding: 4px 8px; }
+.v-tb input { flex: 1; min-width: 0; border: 0; outline: none; font: 400 17px "Do Hyeon"; padding: 6px 0; background: transparent; color: #1a1f3a; }

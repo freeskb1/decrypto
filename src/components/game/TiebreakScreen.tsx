@@ -1,11 +1,10 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import { subscribeTeam, submitTiebreak } from "@/lib/game";
 import type { Room, Player, TeamState, TeamId } from "@/types/game";
-import { Screen, StatusBar, MeLine, ClueHistory, WaitLine, nameList } from "./ui";
+import { nameList } from "./ui";
+import { Ban, ClueBox, VsFoot, VsHeader, VsLoading, VsScreen, WaitBox, historyFromAccumulation } from "./vs";
 
 // 동점일 때: 각 팀이 상대 키워드 4개를 팀으로 맞힌다
 export default function TiebreakScreen({
@@ -33,11 +32,7 @@ export default function TiebreakScreen({
   }, [room.id]);
 
   if (!white || !black || !me?.team) {
-    return (
-      <Screen>
-        <div className="p-6 text-sm text-muted">불러오는 중...</div>
-      </Screen>
-    );
+    return <VsLoading />;
   }
 
   const myTeamId: TeamId = me.team;
@@ -63,74 +58,68 @@ export default function TiebreakScreen({
     setBusy(false);
   };
 
+  void myTeam;
   return (
-    <Screen>
-      <StatusBar roundLabel="동점" white={white} black={black} />
-      <MeLine teamId={myTeamId} teamName={myTeam.name} role="상대 키워드 맞히기" />
-      <div className="flex-1 flex flex-col gap-3 px-4 py-4">
-        <div className="relative bg-white border-2 border-ink rounded-[20px] px-4 py-4 text-center">
-          <div className="text-[11px] tracking-[0.2em] font-bold text-muted">아직 승부가 안 났어요</div>
-          <div className="font-serif font-black text-[18px] mt-1.5">{tb?.prefix || "동점"}</div>
-          <p className="text-[13px] text-muted mt-2">
-            팀끼리 의논해서 {opp.name} 키워드 4개를 번호대로 적어요. 더 많이 맞힌 팀이 이겨요 (띄어쓰기·대소문자
-            무시).
-          </p>
-        </div>
-
-        <ClueHistory title={`${opp.name} 번호별 단서`} accumulation={opp.clueAccumulation} />
-
-        {mySubmitted ? (
-          <div className="bg-white border-[1.5px] border-line rounded-2xl px-4 py-3 text-[13px]">
-            <b className="font-black">우리 팀 답 제출 완료</b>
-            <span className="text-muted"> · {myBy}</span>
-            <div className="grid grid-cols-4 gap-1.5 mt-2">
-              {mySubmitted.map((g, i) => (
-                <div key={i} className="bg-paper rounded-lg p-1.5 text-center font-bold break-all">
-                  <small className="block font-mono text-muted">{i + 1}</small>
-                  {g}
-                </div>
-              ))}
-            </div>
-          </div>
-        ) : (
-          <>
-            <div className="grid grid-cols-2 gap-2">
-              {[0, 1, 2, 3].map((i) => (
-                <label key={i} className="flex flex-col gap-1">
-                  <span className="text-xs font-bold text-muted">
-                    {opp.name} {i + 1}번
-                  </span>
-                  <Input
-                    value={guesses[i]}
-                    onChange={(e) => {
-                      const next = [...guesses];
-                      next[i] = e.target.value;
-                      setGuesses(next);
-                    }}
-                    maxLength={20}
-                    placeholder="키워드"
-                  />
-                </label>
-              ))}
-            </div>
-            <p className="text-xs text-muted text-center">팀에서 한 사람만 적어서 제출해요. 제출하면 바꿀 수 없어요.</p>
-            <Button size="lg" variant="red" className="w-full" onClick={handleSubmit} disabled={busy}>
-              {busy ? "제출하는 중..." : "우리 팀 답 제출"}
-            </Button>
-          </>
-        )}
-
-        <div className="mt-auto">
-          <WaitLine>
-            기다리는 중:{" "}
-            <b className="font-black">
-              {nameList(pending.map((t) => (t === "white" ? white : black).name))}
-            </b>
-            {" "}답 ({nameList(players.filter((p) => p.team && pending.includes(p.team)).map((p) => p.nickname))})
-          </WaitLine>
-        </div>
+    <VsScreen>
+      <VsHeader myTeamId={myTeamId} white={white} black={black} players={players} label="TIEBREAK" />
+      <Ban small="TIEBREAK" sm op>
+        {opp.name} 단어 맞히기
+      </Ban>
+      <div className="v-note" style={{ fontSize: 14 }}>
+        {tb?.prefix || "동점"} · 상대 비밀 단어 4개를 번호대로 적어요. 더 많이 맞힌 팀이 이겨요
       </div>
-    </Screen>
+
+      <ClueBox hist={historyFromAccumulation(opp.clueAccumulation)} op />
+
+      {mySubmitted ? (
+        <div className="v-sw">
+          <div className="v-swl">
+            우리 팀 답 제출 완료 · {myBy}
+          </div>
+          <div className="v-swg">
+            {mySubmitted.map((g, i) => (
+              <div key={i}>
+                <span className="v-dn">{i + 1}</span>
+                {g || "—"}
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="v-tb">
+            {[0, 1, 2, 3].map((i) => (
+              <label key={i}>
+                <span className="v-dn">{i + 1}</span>
+                <input
+                  value={guesses[i]}
+                  onChange={(e) => {
+                    const next = [...guesses];
+                    next[i] = e.target.value;
+                    setGuesses(next);
+                  }}
+                  maxLength={20}
+                  placeholder="단어"
+                />
+              </label>
+            ))}
+          </div>
+          <div className="v-note" style={{ fontSize: 13, color: "#a9b4e0" }}>
+            팀에서 한 사람만 적어서 제출해요 · 제출하면 바꿀 수 없어요
+          </div>
+          <button type="button" className="v-gbtn red" onClick={handleSubmit} disabled={busy}>
+            {busy ? "제출하는 중…" : "우리 팀 답 제출"}
+          </button>
+        </>
+      )}
+
+      <VsFoot>
+        <WaitBox ok={pending.length === 0}>
+          기다리는 중: <b>{nameList(pending.map((t) => (t === "white" ? white : black).name))}</b> 답 (
+          {nameList(players.filter((p) => p.team && pending.includes(p.team)).map((p) => p.nickname))})
+        </WaitBox>
+      </VsFoot>
+    </VsScreen>
   );
 }
 

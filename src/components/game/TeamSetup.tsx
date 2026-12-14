@@ -1,15 +1,12 @@
 "use client";
 import { useEffect, useState, useRef } from "react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import { subscribeTeam, updateTeamName, goToRulesScreen } from "@/lib/game";
 import type { Room, Player, TeamState, TeamId } from "@/types/game";
-import { defaultTeamName } from "@/types/game";
-import { ArrowRight, Crown } from "lucide-react";
-import { Screen, PageHead, TeamPill } from "./ui";
-import { cn } from "@/lib/utils";
+import { defaultTeamName, otherTeamOf } from "@/types/game";
+import { Ban, PenIcon, VsFoot, VsHeader, VsLoading, VsScreen } from "./vs";
 
+// 팀 발표: 우리 팀 이름(팀이 정함) + 팀원 + 승패 안내
 export default function TeamSetup({
   room,
   players,
@@ -22,6 +19,8 @@ export default function TeamSetup({
   const toast = useToast();
   const [white, setWhite] = useState<TeamState | null>(null);
   const [black, setBlack] = useState<TeamState | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [localName, setLocalName] = useState("");
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -33,20 +32,21 @@ export default function TeamSetup({
     };
   }, [room.id]);
 
-  if (!white || !black || !me?.team) {
-    return (
-      <Screen>
-        <div className="p-6 text-sm text-muted">불러오는 중...</div>
-      </Screen>
-    );
-  }
+  const myTeamId = me?.team || null;
+  const myTeam = myTeamId === "white" ? white : myTeamId === "black" ? black : null;
+  // 다른 팀원이 바꾸면 따라감 (내가 고치는 중이 아닐 때)
+  useEffect(() => {
+    if (myTeam && !editing) setLocalName(myTeam.name);
+  }, [myTeam?.name, editing]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const myTeamId: TeamId = me.team;
+  if (!white || !black || !me?.team || !myTeamId || !myTeam) return <VsLoading />;
 
+  const teamId: TeamId = myTeamId;
   const handleNameChange = (val: string) => {
+    setLocalName(val);
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
-      updateTeamName(room.id, myTeamId, val);
+      updateTeamName(room.id, teamId, val);
     }, 400);
   };
 
@@ -59,98 +59,75 @@ export default function TeamSetup({
     }
   };
 
+  const mates = players.filter((p) => p.team === teamId);
+  const opp = players.filter((p) => p.team === otherTeamOf(teamId));
+
   return (
-    <Screen>
-      <PageHead title="팀 구성" right={<TeamPill teamId={myTeamId} name={`나: ${(myTeamId === "white" ? white : black).name}`} />} />
-      <div className="flex-1 flex flex-col gap-3 px-4 py-4">
-        <p className="text-[13px] text-muted">
-          같은 팀끼리 가까이 앉아요.
-        </p>
-        {(["white", "black"] as TeamId[]).map((t) => (
-          <TeamCard
-            key={t}
-            teamId={t}
-            team={t === "white" ? white : black}
-            players={players.filter((p) => p.team === t)}
-            me={me}
-            isMine={t === myTeamId}
-            onNameChange={t === myTeamId ? handleNameChange : undefined}
-          />
-        ))}
-        <div className="mt-auto">
-          <Button size="lg" className="w-full" onClick={handleStart}>
-            다 앉았어요 · 다음 <ArrowRight className="w-4 h-4" />
-          </Button>
+    <VsScreen>
+      <VsHeader myTeamId={teamId} white={white} black={black} players={players} label="READY" showScore={false} />
+      <Ban small="TEAM" style={{ marginTop: 6 }}>
+        우리 팀
+      </Ban>
+
+      <div className="v-tn">
+        <small>팀 이름</small>
+        <div className="nm">
+          {editing ? (
+            <input
+              autoFocus
+              value={localName}
+              maxLength={8}
+              placeholder={defaultTeamName(teamId)}
+              onChange={(e) => handleNameChange(e.target.value)}
+              onBlur={() => setEditing(false)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+              }}
+            />
+          ) : (
+            <b>{myTeam.name || defaultTeamName(teamId)}</b>
+          )}
+          <button
+            type="button"
+            className="v-pen"
+            aria-label={editing ? "이름 확정" : "팀 이름 바꾸기"}
+            onPointerDown={(e) => e.preventDefault()}
+            onClick={() => setEditing((v) => !v)}
+          >
+            {editing ? <span className="v-dh" style={{ fontSize: 15, color: "#3a2a00" }}>확인</span> : <PenIcon />}
+          </button>
         </div>
       </div>
-    </Screen>
-  );
-}
 
-function TeamCard({
-  team,
-  players,
-  me,
-  isMine,
-  teamId,
-  onNameChange,
-}: {
-  team: TeamState;
-  players: Player[];
-  me: Player;
-  isMine: boolean;
-  teamId: TeamId;
-  onNameChange?: (val: string) => void;
-}) {
-  const [localName, setLocalName] = useState(team.name);
-  const isWhite = teamId === "white";
-
-  // 외부에서 팀명 변경되면 동기화 (다른 팀원이 수정)
-  useEffect(() => {
-    setLocalName(team.name);
-  }, [team.name]);
-
-  return (
-    <div
-      className={cn(
-        "rounded-2xl p-3.5",
-        isWhite ? "bg-wt text-wt-ink shadow-[inset_0_0_0_1.5px_#24365C]" : "bg-bt text-bt-ink",
-        isMine && "ring-2 ring-stamp ring-offset-2 ring-offset-paper"
-      )}
-    >
-      <div className="flex items-center gap-2 mb-2 text-xs font-bold opacity-80">
-        {isWhite ? "흰팀" : "검은팀"} · {isMine ? "우리 팀" : "상대 팀"} · {players.length}명
-      </div>
-      {isMine && onNameChange ? (
-        <Input
-          value={localName}
-          onChange={(e) => {
-            setLocalName(e.target.value);
-            onNameChange(e.target.value);
-          }}
-          maxLength={8}
-          selectOnFocus
-          placeholder={defaultTeamName(teamId)}
-          className="mb-2.5 font-serif font-black text-[18px] text-ink"
-        />
-      ) : (
-        <div className="font-serif font-black text-[20px] mb-2">{team.name || defaultTeamName(teamId)}</div>
-      )}
-      <div className="flex flex-wrap gap-1.5">
-        {players.map((p) => (
-          <span
-            key={p.uid}
-            className={cn(
-              "flex items-center gap-1 px-2 py-1 rounded-lg text-[13px] font-bold",
-              isWhite ? "bg-white/70" : "bg-white/10"
-            )}
-          >
-            {p.isHost && <Crown className="w-3 h-3" />}
+      <div className="v-mem">
+        {mates.map((p) => (
+          <div key={p.uid}>
+            <i className={p.uid === me.uid ? "me" : ""}>{Array.from(p.nickname || "?")[0]}</i>
             {p.nickname}
-            {p.uid === me.uid && <span className="opacity-60">· 나</span>}
-          </span>
+            {p.uid === me.uid ? "(나)" : ""}
+          </div>
         ))}
       </div>
-    </div>
+
+      <div className="v-guide">
+        <div>
+          상대 암호를 <b>2번 맞히면</b> 승리
+        </div>
+        <div>
+          우리 암호를 <b>2번 틀리면</b> 패배
+        </div>
+      </div>
+
+      <div className="v-note">같은 팀끼리 가까이 앉아요</div>
+      <div className="v-note" style={{ fontSize: 13, color: "#ffb3c1" }}>
+        상대 팀: {opp.map((p) => p.nickname).join(", ")}
+      </div>
+
+      <VsFoot>
+        <button type="button" className="v-gbtn" onClick={handleStart}>
+          다 앉았어요
+        </button>
+      </VsFoot>
+    </VsScreen>
   );
 }

@@ -1,6 +1,5 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import {
   subscribeTeam,
@@ -9,8 +8,8 @@ import {
   startFirstRoundIfReady,
 } from "@/lib/game";
 import type { Room, Player, TeamState, TeamId } from "@/types/game";
-import { Check, Shuffle } from "lucide-react";
-import { Screen, StatusBar, MeLine, KeywordGrid, WaitLine, nameList } from "./ui";
+import { nameList } from "./ui";
+import { Ban, VsFoot, VsHeader, VsLoading, VsScreen, WaitBox } from "./vs";
 
 export default function KeywordReveal({
   room,
@@ -52,11 +51,7 @@ export default function KeywordReveal({
   }, [bothReady, room.id, room.phase]);
 
   if (!white || !black || !me?.team) {
-    return (
-      <Screen>
-        <div className="p-6 text-sm text-muted">불러오는 중...</div>
-      </Screen>
-    );
+    return <VsLoading />;
   }
 
   const myTeamId: TeamId = me.team;
@@ -91,46 +86,44 @@ export default function KeywordReveal({
   };
 
   return (
-    <Screen>
-      <StatusBar roundLabel="준비" white={white} black={black} />
-      <MeLine teamId={myTeamId} teamName={myTeam.name} role="우리 팀 키워드 확인" />
-      <div className="flex-1 flex flex-col gap-3 px-4 py-4">
-        <div>
-          <h2 className="font-serif font-black text-[22px]">우리 팀 키워드</h2>
-          <p className="text-[13px] text-muted mt-0.5">
-            상대 팀에게 화면을 보여 주지 마세요. 게임 내내 그대로예요.
-          </p>
-        </div>
-        <KeywordGrid keywords={myTeam.keywords} teamId={myTeamId} big />
-
-        <Button variant="outline" className="w-full" onClick={handleShuffle} disabled={remaining <= 0 || myReady || busy}>
-          <Shuffle className="w-4 h-4" />
-          키워드 다시 뽑기 · 남은 횟수 {remaining}
-        </Button>
-        <p className="text-xs text-muted text-center">
-          어색한 키워드가 있으면 팀이 의논해서 2번까지 다시 뽑을 수 있어요.
-        </p>
-
-        <div className="mt-auto flex flex-col gap-2">
-          <Button size="lg" className="w-full" onClick={handleReady} disabled={myReady || busy}>
-            <Check className="w-4 h-4" />
-            {busy ? "보내는 중…" : myReady ? "준비 완료됨" : "우리 팀 준비 완료"}
-          </Button>
-          <WaitLine tone={notReady.length ? "red" : "ok"}>
-            {notReady.length ? (
-              <>
-                기다리는 중:{" "}
-                <b className="font-black">
-                  {nameList(notReady.map((t) => (t === "white" ? white : black).name))}
-                </b>
-                {" "}준비
-              </>
-            ) : (
-              "1라운드 시작하는 중…"
-            )}
-          </WaitLine>
-        </div>
+    <VsScreen>
+      <VsHeader myTeamId={myTeamId} white={white} black={black} players={players} label="READY" />
+      <Ban small="SECRET">우리 팀 비밀 단어</Ban>
+      <div className="v-kw">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i}>
+            <span className="v-dn">{i + 1}</span>
+            {myTeam.keywords[i] || "?"}
+          </div>
+        ))}
       </div>
-    </Screen>
+      <button
+        type="button"
+        className="v-sbtn"
+        onClick={handleShuffle}
+        disabled={remaining <= 0 || myReady || busy}
+      >
+        단어 다시 뽑기 <b>{remaining}회 남음</b>
+      </button>
+      <div className="v-note" style={{ fontSize: 13, color: "#a9b4e0" }}>
+        어색한 단어가 있으면 팀이 의논해서 바꿔요 · 게임 내내 그대로예요
+      </div>
+      <div className="v-note warn">상대 팀에게 화면이 보이지 않게!</div>
+
+      <VsFoot>
+        <WaitBox ok={!notReady.length}>
+          {notReady.length ? (
+            <>
+              기다리는 중: <b>{nameList(notReady.map((t) => (t === "white" ? white : black).name))}</b> 준비
+            </>
+          ) : (
+            "1라운드 시작하는 중…"
+          )}
+        </WaitBox>
+        <button type="button" className="v-gbtn" onClick={handleReady} disabled={myReady || busy}>
+          {busy ? "보내는 중…" : myReady ? "준비 완료됨" : "준비 완료!"}
+        </button>
+      </VsFoot>
+    </VsScreen>
   );
 }
